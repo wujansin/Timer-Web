@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>倒數計時器</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #22c55e;
+      --danger: #ef4444;
+      --border: #374151;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+      background: linear-gradient(180deg, #0b1220 0%, #111827 100%);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .card {
+      width: min(680px, 100%);
+      background: rgba(17, 24, 39, 0.95);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+    }
+
+    h1 {
+      margin: 0 0 18px;
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
+
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+
+    input,
+    button {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0b1220;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 1rem;
+    }
+
+    input:focus,
+    button:focus {
+      outline: 2px solid #2563eb;
+      outline-offset: 1px;
+    }
+
+    button {
+      cursor: pointer;
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+      font-weight: 600;
+      transition: 0.2s ease;
+    }
+
+    button:hover {
+      background: #1e40af;
+    }
+
+    .status {
+      margin-top: 16px;
+      min-height: 26px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    #displayView .status,
+    #displayView .meta {
+      text-align: center;
+    }
+
+    .bar-wrap {
+      margin-top: 14px;
+      width: 100%;
+      background: #1f2937;
+      border-radius: 999px;
+      height: 30px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      display: none;
+    }
+
+    .bar {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22c55e, #84cc16);
+      transition: width 0.35s linear;
+    }
+
+    .time-up {
+      margin-top: 18px;
+      font-size: 2rem;
+      font-weight: 800;
+      text-align: center;
+      color: var(--danger);
+      letter-spacing: 1px;
+      display: none;
+    }
+
+    .meta {
+      margin-top: 12px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .display-topic {
+      margin: 0;
+      font-size: 1.8rem;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .display-time {
+      margin-top: 10px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 1rem;
+    }
+
+    @media (max-width: 640px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <section id="setupView" class="view active">
+      <h1 id="pageTitle">倒數計時器</h1>
+
+      <div class="grid">
+        <div class="field full">
+          <label for="topic">主題</label>
+          <input id="topic" type="text" placeholder="例如：會議、讀書、運動..." />
+        </div>
+
+        <div class="field">
+          <label for="startTime">開始時間（時:分）</label>
+          <input id="startTime" type="time" step="60" />
+        </div>
+
+        <div class="field">
+          <label for="endTime">結束時間（時:分）</label>
+          <input id="endTime" type="time" step="60" />
+        </div>
+
+        <div class="field full">
+          <button id="confirmBtn" type="button">確認</button>
+        </div>
+      </div>
+
+      <div class="status" id="setupStatusText">請輸入主題、開始時間與結束時間。</div>
+    </section>
+
+    <section id="displayView" class="view">
+      <h2 class="display-topic" id="displayTopic"></h2>
+      <div class="display-time" id="displayTime"></div>
+
+      <div class="status" id="statusText"></div>
+
+      <div class="bar-wrap" id="barWrap" aria-label="倒數進度條">
+        <div class="bar" id="progressBar"></div>
+      </div>
+
+      <div class="time-up" id="timeUpText">時間到</div>
+      <div class="meta" id="timeMeta"></div>
+    </section>
+  </main>
+
+  <script>
+    const topicInput = document.getElementById("topic");
+    const startTimeInput = document.getElementById("startTime");
+    const endTimeInput = document.getElementById("endTime");
+    const confirmBtn = document.getElementById("confirmBtn");
+    const setupView = document.getElementById("setupView");
+    const displayView = document.getElementById("displayView");
+
+    const pageTitle = document.getElementById("pageTitle");
+    const setupStatusText = document.getElementById("setupStatusText");
+    const displayTopic = document.getElementById("displayTopic");
+    const displayTime = document.getElementById("displayTime");
+    const statusText = document.getElementById("statusText");
+    const barWrap = document.getElementById("barWrap");
+    const progressBar = document.getElementById("progressBar");
+    const timeUpText = document.getElementById("timeUpText");
+    const timeMeta = document.getElementById("timeMeta");
+
+    let timerId = null;
+    let alarmStopTimerId = null;
+    let audioCtx = null;
+    let alarmNode = null;
+    let startAlertPlayed = false;
+
+    function parseTimeToDate(timeStr) {
+      const [hour, minute] = timeStr.split(":").map(Number);
+      const now = new Date();
+      const date = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+        hour,
+        minute,
+        0,
+        0
+      );
+      return date;
+    }
+
+    function toDisplayTime(dateObj) {
+      return dateObj.toLocaleTimeString("zh-TW", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+    }
+
+    function stopAlarm() {
+      if (alarmStopTimerId) {
+        clearTimeout(alarmStopTimerId);
+        alarmStopTimerId = null;
+      }
+      if (alarmNode) {
+        alarmNode.stop();
+        alarmNode.disconnect();
+        alarmNode = null;
+      }
+      if (audioCtx) {
+        audioCtx.close();
+        audioCtx = null;
+      }
+    }
+
+    function playAlarm(durationMs, frequency = 880) {
+      stopAlarm();
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) {
+        return;
+      }
+      audioCtx = new AudioContextClass();
+      const oscillator = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+
+      oscillator.type = "square";
+      oscillator.frequency.value = frequency;
+      gainNode.gain.value = 0.07;
+
+      oscillator.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      oscillator.start();
+
+      alarmNode = oscillator;
+      alarmStopTimerId = setTimeout(() => {
+        stopAlarm();
+      }, durationMs);
+    }
+
+    function startAlarmFor2Seconds() {
+      playAlarm(2000, 720);
+    }
+
+    function startAlarmFor5Seconds() {
+      playAlarm(5000, 880);
+    }
+
+    function resetUI() {
+      timeUpText.style.display = "none";
+      barWrap.style.display = "none";
+      progressBar.style.width = "100%";
+      progressBar.style.background = "linear-gradient(90deg, #22c55e, #84cc16)";
+      statusText.textContent = "";
+      startAlertPlayed = false;
+    }
+
+    function clearRunningTimers() {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+      stopAlarm();
+    }
+
+    function validate(topic, start, end) {
+      if (!topic.trim()) {
+        return "請先輸入主題。";
+      }
+      if (!start || !end) {
+        return "請選擇開始時間與結束時間。";
+      }
+      if (end <= start) {
+        return "結束時間必須晚於開始時間（同一天）。";
+      }
+      return "";
+    }
+
+    function updateProgress(now, start, end) {
+      if (now < start) {
+        const msLeft = start - now;
+        statusText.textContent = `尚未開始，距離開始還有 ${Math.ceil(msLeft / 1000)} 秒。`;
+        barWrap.style.display = "none";
+        return;
+      }
+
+      if (now >= end) {
+        barWrap.style.display = "block";
+        progressBar.style.width = "0%";
+        progressBar.style.background = "linear-gradient(90deg, #f97316, #ef4444)";
+        statusText.textContent = "倒數結束。";
+        timeUpText.style.display = "block";
+        startAlarmFor5Seconds();
+        clearInterval(timerId);
+        timerId = null;
+        return;
+      }
+
+      const total = end - start;
+      const left = end - now;
+      const percent = Math.max(0, Math.min(100, (left / total) * 100));
+      if (!startAlertPlayed) {
+        startAlarmFor2Seconds();
+        startAlertPlayed = true;
+      }
+      barWrap.style.display = "block";
+      progressBar.style.width = `${percent.toFixed(2)}%`;
+      statusText.textContent = `進行中，剩餘 ${Math.ceil(left / 1000)} 秒。`;
+    }
+
+    confirmBtn.addEventListener("click", () => {
+      clearRunningTimers();
+      resetUI();
+
+      const topic = topicInput.value;
+      const start = parseTimeToDate(startTimeInput.value);
+      const end = parseTimeToDate(endTimeInput.value);
+      const errorMsg = validate(topic, startTimeInput.value, endTimeInput.value);
+
+      if (errorMsg) {
+        setupStatusText.textContent = errorMsg;
+        pageTitle.textContent = "倒數計時器";
+        document.title = "倒數計時器";
+        timeMeta.textContent = "";
+        return;
+      }
+
+      setupStatusText.textContent = "請輸入主題、開始時間與結束時間。";
+      displayTopic.textContent = topic.trim();
+      displayTime.textContent = `開始：${toDisplayTime(start)} ｜ 結束：${toDisplayTime(end)}`;
+      timeMeta.textContent = `開始：${toDisplayTime(start)} ｜ 結束：${toDisplayTime(end)}`;
+      document.title = topic.trim();
+
+      setupView.classList.remove("active");
+      displayView.classList.add("active");
+
+      updateProgress(new Date(), start, end);
+
+      if (!timerId) {
+        timerId = setInterval(() => {
+          updateProgress(new Date(), start, end);
+        }, 500);
+      }
+    });
+
+    window.addEventListener("beforeunload", () => {
+      clearRunningTimers();
+    });
+  </script>
+</body>
+</html>
