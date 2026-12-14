@@ -281,10 +281,8 @@
         alarmNode.disconnect();
         alarmNode = null;
       }
-      if (audioCtx) {
-        audioCtx.close();
-        audioCtx = null;
-      }
+      // 不關閉 AudioContext：保留使用者點擊時解鎖的音訊，
+      // 之後時間到才能在沒有點擊的情況下出聲（iOS 限制）。
     }
 
     function playAlarm(durationMs, frequency = 880) {
@@ -293,7 +291,12 @@
       if (!AudioContextClass) {
         return;
       }
-      audioCtx = new AudioContextClass();
+      if (!audioCtx || audioCtx.state === "closed") {
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
       const oscillator = audioCtx.createOscillator();
       const gainNode = audioCtx.createGain();
 
