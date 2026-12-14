@@ -439,7 +439,13 @@
     okBtn.addEventListener("click", () => {
       stopAlarm();
       okBtn.style.display = "none";
-      statusText.textContent = "鬧鐘已停止。";
+      // 回到原來設定的頁面（保留剛才輸入的主題與時間，可直接修改再確認）
+      displayView.classList.remove("active");
+      setupView.classList.add("active");
+      document.title = "倒數計時器";
+      pageTitle.textContent = "倒數計時器";
+      setupStatusText.textContent = "鬧鐘已停止，可修改主題或時間後再按確認。";
+      resetUI();
     });
 
     window.addEventListener("beforeunload", () => {
