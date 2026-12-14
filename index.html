@@ -142,6 +142,15 @@
       display: none;
     }
 
+    .ok-btn {
+      margin: 18px auto 0;
+      display: none;
+      padding: 12px 48px;
+      font-size: 1.2rem;
+      background: var(--danger);
+      border-color: var(--danger);
+    }
+
     .meta {
       margin-top: 12px;
       font-size: 0.9rem;
@@ -209,6 +218,7 @@
       </div>
 
       <div class="time-up" id="timeUpText">時間到</div>
+      <button class="ok-btn" id="okBtn" type="button">OK</button>
       <div class="meta" id="timeMeta"></div>
     </section>
   </main>
@@ -230,6 +240,7 @@
     const progressBar = document.getElementById("progressBar");
     const timeUpText = document.getElementById("timeUpText");
     const timeMeta = document.getElementById("timeMeta");
+    const okBtn = document.getElementById("okBtn");
 
     let timerId = null;
     let alarmStopTimerId = null;
@@ -290,6 +301,20 @@
       oscillator.frequency.value = frequency;
       gainNode.gain.value = 0.07;
 
+      // 鬧鐘嗶聲節奏：每秒嗶 2 次（響 0.25 秒、停 0.25 秒）
+      if (durationMs > 1000) {
+        const lfo = audioCtx.createOscillator();
+        const lfoGain = audioCtx.createGain();
+        lfo.type = "square";
+        lfo.frequency.value = 2;
+        lfoGain.gain.value = 0.07;
+        gainNode.gain.value = 0.035;
+        lfo.connect(lfoGain);
+        lfoGain.connect(gainNode.gain);
+        lfo.start();
+        oscillator.onended = () => { try { lfo.stop(); } catch (e) {} };
+      }
+
       oscillator.connect(gainNode);
       gainNode.connect(audioCtx.destination);
       oscillator.start();
@@ -300,16 +325,19 @@
       }, durationMs);
     }
 
-    function startAlarmFor2Seconds() {
-      playAlarm(2000, 720);
+    // 設定好時間後：短暫嗶聲 1 秒
+    function beepFor1Second() {
+      playAlarm(1000, 880);
     }
 
-    function startAlarmFor5Seconds() {
-      playAlarm(5000, 880);
+    // 時間到：鬧鐘聲音 10 秒（按 OK 可提前停止）
+    function startAlarmFor10Seconds() {
+      playAlarm(10000, 880);
     }
 
     function resetUI() {
       timeUpText.style.display = "none";
+      okBtn.style.display = "none";
       barWrap.style.display = "none";
       progressBar.style.width = "100%";
       progressBar.style.background = "linear-gradient(90deg, #22c55e, #84cc16)";
@@ -352,7 +380,8 @@
         progressBar.style.background = "linear-gradient(90deg, #f97316, #ef4444)";
         statusText.textContent = "倒數結束。";
         timeUpText.style.display = "block";
-        startAlarmFor5Seconds();
+        okBtn.style.display = "block";
+        startAlarmFor10Seconds();
         clearInterval(timerId);
         timerId = null;
         return;
@@ -361,10 +390,7 @@
       const total = end - start;
       const left = end - now;
       const percent = Math.max(0, Math.min(100, (left / total) * 100));
-      if (!startAlertPlayed) {
-        startAlarmFor2Seconds();
-        startAlertPlayed = true;
-      }
+      startAlertPlayed = true;
       barWrap.style.display = "block";
       progressBar.style.width = `${percent.toFixed(2)}%`;
       statusText.textContent = `進行中，剩餘 ${Math.ceil(left / 1000)} 秒。`;
@@ -396,6 +422,8 @@
       setupView.classList.remove("active");
       displayView.classList.add("active");
 
+      beepFor1Second();
+
       updateProgress(new Date(), start, end);
 
       if (!timerId) {
@@ -403,6 +431,12 @@
           updateProgress(new Date(), start, end);
         }, 500);
       }
+    });
+
+    okBtn.addEventListener("click", () => {
+      stopAlarm();
+      okBtn.style.display = "none";
+      statusText.textContent = "鬧鐘已停止。";
     });
 
     window.addEventListener("beforeunload", () => {
